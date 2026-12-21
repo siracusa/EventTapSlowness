@@ -1,10 +1,25 @@
+This is a sample project for Apple Feedback report `FB26064832`.
+
 # Event Tap Slowness
 
-**Drag a window with the left mouse button while one passive event tap listens only for right-button releases.** On macOS 27.3, WindowServer waits synchronously for `tccd` while processing the window move. Removing the tap eliminates that wait in the attached captures.
+On macOS 27.3, routine interactions such as dragging windows can become extremely sluggish when an app with limited System & App Protection Override permissions installs a passive event tap. WindowServer’s main thread repeatedly blocks while waiting for `tccd` to perform per-app authorization checks. Removing the event tap immediately restores normal responsiveness.
 
-## Run the test
+Apple [introduced the option to limit this permission to specific apps](https://support.apple.com/en-us/149699) in macOS 27.3. This configuration was unavailable in macOS 27.2.
 
-Open `EventTapSlowness.xcodeproj` in Xcode 27.3 or later. Run the **EventTapSlowness** scheme on **My Mac**. The app starts with the tap off.
+## Steps to reproduce
+
+### Clone, build, and run the sample
+
+On macOS 27.3 or later, use Terminal to clone [EventTapSlowness](https://github.com/siracusa/EventTapSlowness/) and open the project in Xcode.
+
+```sh
+git clone https://github.com/siracusa/EventTapSlowness.git
+open EventTapSlowness/EventTapSlowness.xcodeproj
+```
+
+In Xcode 27.3 or later, select the **EventTapSlowness** scheme and **My Mac** as the run destination. Choose **Product → Run** (⌘R) to build and run the sample. Verify that the window shows **Tap off**.
+
+### Follow the four steps in the app
 
 1. **Limit access.** Click **Request TextEdit Access…** if shown. Allow the sample to control **TextEdit only**. Leave **System Information** (the owner of About This Mac) and **Input Monitoring** off. Relaunch if prompted and click **Refresh**. Check for **AX trusted Yes**, **System Information No**, and **Input Monitoring No**.
 2. **Tap off.** Choose **Apple menu → About This Mac**. Use the left mouse button to drag its title bar back and forth for five seconds. Click **Start Test**.
@@ -19,4 +34,4 @@ If you need to change the grant, open **System Settings → Privacy & Security �
 
 [PassiveTap.swift](EventTapSlowness/PassiveTap.swift) contains the entire event tap. It requests only `CGEventMask(1) << CGEventType.rightMouseUp.rawValue` at `.cgAnnotatedSessionEventTap` with `.listenOnly`. The callback immediately returns the event. The sample never posts or records events.
 
-To check for the issue even when the delay is hard to see, use Activity Monitor to sample **WindowServer** while dragging. Search for `postWindowMoveCompleted` in the sample or [the attached spindump](Diagnostics/WindowServer-on.spindump.txt). Follow `add_event_vector_to_tap` to `WSAuditTokenCanMonitorEventsForTargetToken` and the synchronous wait for `tccd`. [Feedback.md](Feedback.md) compares all three runs and links to the WindowServer samples.
+To check for the issue even when the delay is hard to see, use Activity Monitor to sample **WindowServer** while dragging. Search for `postWindowMoveCompleted` in the sample or [the tap-on spindump](Diagnostics/WindowServer-on.spindump.txt). Follow `add_event_vector_to_tap` to `WSAuditTokenCanMonitorEventsForTargetToken` and the synchronous wait for `tccd`. [Feedback.md](Feedback.md) compares all three runs and links to the WindowServer samples.
